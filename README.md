@@ -1,0 +1,41 @@
+# Atrito Ref
+
+Boards de referência do Atrito Studio. Junte imagens e notas num canvas infinito,
+organize em boards dentro de boards e ache tudo depois pela biblioteca, por tag ou por cor.
+Portátil: não precisa instalar.
+
+## Baixar
+
+Na página [Releases](../../releases/latest), em **Assets**:
+- **Windows**: o `.zip`. Descompacte onde quiser (Área de Trabalho, Documentos ou pendrive)
+  e abra o `Atrito-Ref.exe`. Não coloque em "Arquivos de Programas".
+- **Linux**: o `Atrito-Ref.AppImage`. Marque como executável e abra.
+
+Tudo o que o app guarda fica na pasta `dados`, ao lado do programa. Copiou a pasta,
+levou tudo. Quando houver versão nova, o app avisa e se atualiza com um clique.
+
+## O que tem
+
+- **Canvas**: arraste imagens do computador ou do navegador, ou cole com Ctrl+V.
+  Mover, escalar, girar, recortar, espelhar e ver em cinza. Notas de texto.
+  Organizar compacto, em linha ou em coluna, e deixar com a mesma altura ou largura.
+- **Boards dentro de boards**: crie boards no canvas, arraste itens para cima deles
+  para guardar lá dentro, navegue pela trilha no topo ou pela árvore. Abas para vários
+  boards abertos.
+- **Biblioteca**: cada imagem fica guardada uma vez só e pode aparecer em vários boards.
+  Tags, busca, paleta de cores de cada imagem e busca por cor. Mostra onde cada imagem é usada.
+- **Embutir ou vincular**: a imagem pode ficar dentro da biblioteca ou apontar para o
+  arquivo no seu computador, e dá para trocar a qualquer hora.
+- **Referência por cima**: janela sempre por cima das outras, opacidade da janela,
+  esconder as barras (Tab), ver tudo espelhado ou em cinza.
+- **Compartilhar**: empacotar um board (com os boards de dentro e as imagens) num arquivo
+  `.atritoref`, abrir pacotes e exportar o board como PNG.
+
+Os atalhos estão no menu ☰ › Atalhos de teclado.
+
+## Créditos e licenças
+
+- Fontes: Boldonse e Aleo, sob a SIL Open Font License 1.1 (`src/fonts`).
+- JSZip, sob a licença MIT (`src/vendor`).
+- O logo e o símbolo pertencem ao Atrito e não estão sob nenhuma licença aberta (`src/img/LEIA-ME.txt`).
+- Feito com [Tauri](https://tauri.app).

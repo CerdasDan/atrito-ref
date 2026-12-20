@@ -1,0 +1,5 @@
+Marca do Atrito Studio
+- logo_principal.svg e simbolo.svg são os originais. Não alterar o desenho.
+- As versões "_negativo" só trocam a cor de preto para branco, para fundos escuros.
+- O logo e o símbolo pertencem ao Atrito e não fazem parte da licença BSD do código.
+- Boldonse (títulos) e Aleo Regular (textos) usam a licença SIL OFL 1.1.

@@ -1,0 +1,19 @@
+ATRITO REF
+Boards de referência do Atrito Studio. Versão portátil: não precisa instalar.
+
+COMO USAR
+- Deixe esta pasta onde quiser: Área de Trabalho, Documentos, outro disco ou pendrive.
+  Não coloque em "Arquivos de Programas": lá o app não consegue gravar.
+- Abra o Atrito-Ref.exe.
+- Na primeira vez, o Windows pode mostrar "O Windows protegeu o computador".
+  Clique em "Mais informações" e depois em "Executar assim mesmo".
+
+ONDE FICAM AS COISAS
+- Tudo o que o app guarda (boards, biblioteca, configurações) fica na pasta "dados",
+  que aparece aqui do lado do programa depois que você abre o app.
+- Para levar para outro computador, copie esta pasta inteira.
+- Para fazer backup, copie a pasta "dados".
+
+ATUALIZAÇÃO
+- Quando houver versão nova, o app avisa. Clique em "Atualizar agora": ele baixa,
+  fecha e abre de novo sozinho. Os dados continuam na pasta "dados".
