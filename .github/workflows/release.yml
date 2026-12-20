@@ -2,6 +2,8 @@
 # Roda quando uma etiqueta vX.Y.Z é enviada, ou à mão pela aba Actions.
 # Windows: Atrito-Ref.exe e um .zip com a pasta pronta. Linux: Atrito-Ref.AppImage.
 # O versao.json só entra no fim, para o app só avisar quando tudo já estiver lá.
+# Rodado à mão numa branch que não é a main, vira só um build de teste: os arquivos
+# ficam no próprio run (em "Artifacts") e nenhuma versão é publicada.
 name: Lançar versão
 
 on:
@@ -14,9 +16,11 @@ permissions:
 
 env:
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  TESTE: ${{ !(startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main') }}
 
 jobs:
   criar:
+    if: startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.v.outputs.tag }}
@@ -37,6 +41,7 @@ jobs:
 
   montar:
     needs: criar
+    if: always() && (needs.criar.result == 'success' || needs.criar.result == 'skipped')
     strategy:
       fail-fast: false
       matrix:
@@ -68,6 +73,9 @@ jobs:
 
       - run: npm ci
 
+      - name: Versão
+        run: echo "VERSAO=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+
       - name: Montar (Windows)
         if: matrix.platform == 'windows-latest'
         run: |
@@ -78,7 +86,7 @@ jobs:
           cp "$EXE" saida/Atrito-Ref.exe
           cp "$EXE" "pacote/Atrito Ref/Atrito-Ref.exe"
           cp LEIA-ME.txt "pacote/Atrito Ref/LEIA-ME.txt"
-          cd pacote && 7z a "../saida/Atrito-Ref-${{ needs.criar.outputs.versao }}-windows.zip" "Atrito Ref"
+          cd pacote && 7z a "../saida/Atrito-Ref-${VERSAO}-windows.zip" "Atrito Ref"
 
       - name: Montar (Linux)
         if: matrix.platform == 'ubuntu-22.04'
@@ -87,11 +95,22 @@ jobs:
           mkdir -p saida
           cp src-tauri/target/release/bundle/appimage/*.AppImage saida/Atrito-Ref.AppImage
 
-      - name: Enviar
+      - name: Enviar para a versão
+        if: env.TESTE != 'true'
         run: gh release upload "${{ needs.criar.outputs.tag }}" saida/* --clobber
+
+      - name: Guardar o build de teste
+        if: env.TESTE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: teste-${{ matrix.platform == 'windows-latest' && 'windows' || 'linux' }}
+          path: |
+            saida/*.zip
+            saida/*.AppImage
 
   publicar:
     needs: [criar, montar]
+    if: needs.criar.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
