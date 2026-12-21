@@ -273,6 +273,25 @@ fn aplicar_atualizacao(app: tauri::AppHandle, d: State<Dados>) -> Result<(), Str
     Ok(())
 }
 
+/// Nomes das famílias de fontes instaladas no computador.
+#[tauri::command]
+async fn listar_fontes() -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut db = fontdb::Database::new();
+        db.load_system_fonts();
+        let mut nomes: Vec<String> = db
+            .faces()
+            .filter_map(|f| f.families.first().map(|(n, _)| n.clone()))
+            .filter(|n| !n.starts_with('.') && !n.is_empty())
+            .collect();
+        nomes.sort_by_key(|n| n.to_lowercase());
+        nomes.dedup();
+        nomes
+    })
+    .await
+    .unwrap_or_default()
+}
+
 #[tauri::command]
 fn abrir_pasta_dados(d: State<Dados>) -> Result<(), String> {
     let p = d.raiz.clone();
@@ -347,7 +366,8 @@ pub fn run() {
             gravar_fora,
             permitir_arquivo,
             aplicar_atualizacao,
-            abrir_pasta_dados
+            abrir_pasta_dados,
+            listar_fontes
         ])
         .run(tauri::generate_context!())
         .expect("erro ao abrir o Atrito Ref");

@@ -17,7 +17,10 @@ levou tudo. Quando houver versão nova, o app avisa e se atualiza com um clique.
 ## O que tem
 
 - **Canvas**: arraste imagens do computador ou do navegador, ou cole com Ctrl+V.
-  Mover, escalar, girar, recortar, espelhar e ver em cinza. Notas de texto.
+  Mover, escalar, girar, recortar, espelhar e ver em cinza.
+- **Texto**: notas que crescem com o texto, com títulos e subtítulos dentro (Ctrl+1, Ctrl+2),
+  e títulos soltos no board (simples ou em faixa preta). Fonte à escolha, entre as do Atrito
+  e as instaladas no computador.
   Organizar compacto, em linha ou em coluna, e deixar com a mesma altura ou largura.
 - **Boards dentro de boards**: crie boards no canvas, arraste itens para cima deles
   para guardar lá dentro, navegue pela trilha no topo ou pela árvore. Abas para vários
@@ -35,7 +38,8 @@ Os atalhos estão no menu ☰ › Atalhos de teclado.
 
 ## Créditos e licenças
 
-- Fontes: Boldonse e Aleo, sob a SIL Open Font License 1.1 (`src/fonts`).
+- Fontes: Boldonse, Aleo e Courier Prime, sob a SIL Open Font License 1.1 (`src/fonts`).
+- fontdb, sob a licença MIT, para listar as fontes do computador.
 - JSZip, sob a licença MIT (`src/vendor`).
 - O logo e o símbolo pertencem ao Atrito e não estão sob nenhuma licença aberta (`src/img/LEIA-ME.txt`).
 - Feito com [Tauri](https://tauri.app).

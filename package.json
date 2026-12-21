@@ -1,7 +1,7 @@
 {
   "name": "atrito-ref",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Atrito Ref: boards de referência do Atrito Studio",
   "scripts": {
     "tauri": "tauri",
