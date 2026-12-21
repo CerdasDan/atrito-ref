@@ -21,6 +21,9 @@ levou tudo. Quando houver versão nova, o app avisa e se atualiza com um clique.
 - **Texto**: notas que crescem com o texto, com títulos e subtítulos dentro (Ctrl+1, Ctrl+2),
   e títulos soltos no board (simples ou em faixa preta). Fonte à escolha, entre as do Atrito
   e as instaladas no computador.
+- **Marcador livre**: caneta (P) e marca-texto (M), com cor e espessura. O traço feito em cima
+  de uma imagem fica preso a ela e se move, escala, gira e espelha junto. Fora das imagens,
+  vira um traço solto que dá para mover, escalar e apagar.
   Organizar compacto, em linha ou em coluna, e deixar com a mesma altura ou largura.
 - **Boards dentro de boards**: crie boards no canvas, arraste itens para cima deles
   para guardar lá dentro, navegue pela trilha no topo ou pela árvore. Abas para vários
