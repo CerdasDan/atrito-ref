@@ -25,6 +25,8 @@ levou tudo. Quando houver versão nova, o app avisa e se atualiza com um clique.
   de uma imagem fica preso a ela e se move, escala, gira e espelha junto. Fora das imagens,
   vira um traço solto que dá para mover, escalar e apagar.
   Organizar compacto, em linha ou em coluna, e deixar com a mesma altura ou largura.
+- **Tela de boards**: o app abre numa tela para escolher um board ou criar um novo, com os
+  recentes e a busca. A nova aba (+) também abre nela.
 - **Boards dentro de boards**: crie boards no canvas, arraste itens para cima deles
   para guardar lá dentro, navegue pela trilha no topo ou pela árvore. Abas para vários
   boards abertos.

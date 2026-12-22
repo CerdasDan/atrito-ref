@@ -23,6 +23,11 @@ PureRef e do Milanote. Estas regras valem para assistentes de IA que trabalham a
   `Atrito-Ref.exe` ou `Atrito-Ref.AppImage` e troca o próprio arquivo
   (comando `aplicar_atualizacao` em `src-tauri/src/lib.rs`). Não usa o updater do Tauri.
 - Sem integração com os outros apps do Suite.
+- O app sempre abre na tela de boards (aba especial `@inicio`), e a nova aba também.
+  Boards principais têm `pai: null`. O antigo board fixo "Início" (id `inicio`) virou um
+  board comum; se estava vazio, é apagado ao abrir.
+- O atalho do modo atravessar é registrado no setup e pode ser outro (Ctrl+Shift+L,
+  Ctrl+Alt+Shift+L ou Ctrl+Shift+F12) se a combinação já estiver em uso.
 - Plano: 0.1 canvas, boards dentro de boards, abas, biblioteca, tags e cor.
   0.2 vídeo (com ferramentas de animação), música, PDF, texto e outros documentos.
   0.3 extensão do Chrome sem conta, que manda a imagem para o app aberto no mesmo
