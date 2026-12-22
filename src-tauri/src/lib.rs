@@ -11,13 +11,14 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 
 use tauri::ipc::{InvokeBody, Request, Response};
-use tauri::{Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 struct Dados {
     raiz: PathBuf,
     portatil: bool,
     executavel: Mutex<Option<PathBuf>>,
     servidor: Servidor,
+    atravessando: Mutex<bool>,
 }
 
 /// Servidor de arquivos só para este computador (127.0.0.1), para vídeo e áudio:
@@ -509,6 +510,60 @@ async fn listar_fontes() -> Vec<String> {
     .unwrap_or_default()
 }
 
+/// Opacidade de verdade, da janela inteira, pelo próprio sistema (vê o que está atrás).
+#[tauri::command]
+fn definir_opacidade(app: tauri::AppHandle, valor: f64) -> Result<(), String> {
+    let v = valor.clamp(0.1, 1.0);
+    let janela = app.get_webview_window("main").ok_or("janela não encontrada")?;
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GetWindowLongPtrW, SetLayeredWindowAttributes, SetWindowLongPtrW, GWL_EXSTYLE, LWA_ALPHA, WS_EX_LAYERED,
+        };
+        let hwnd = janela.hwnd().map_err(|e| e.to_string())?.0 as windows_sys::Win32::Foundation::HWND;
+        unsafe {
+            let estilo = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            if v >= 0.999 {
+                // 100%: volta a ser uma janela comum
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, estilo & !(WS_EX_LAYERED as isize));
+            } else {
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, estilo | WS_EX_LAYERED as isize);
+                SetLayeredWindowAttributes(hwnd, 0, (v * 255.0).round() as u8, LWA_ALPHA);
+            }
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        use gtk::prelude::WidgetExt;
+        let w = janela.gtk_window().map_err(|e| e.to_string())?;
+        w.set_opacity(v);
+    }
+    let _ = &janela;
+    Ok(())
+}
+
+/// Liga ou desliga o modo de clicar através da janela (para traçar por cima de outro programa).
+fn alternar_atravessar_app(app: &tauri::AppHandle) -> Result<bool, String> {
+    let d = app.state::<Dados>();
+    let mut g = d.atravessando.lock().map_err(|e| e.to_string())?;
+    *g = !*g;
+    let v = *g;
+    drop(g);
+    if let Some(janela) = app.get_webview_window("main") {
+        janela.set_ignore_cursor_events(v).map_err(|e| e.to_string())?;
+        if v {
+            let _ = janela.set_always_on_top(true);
+        }
+    }
+    let _ = app.emit("atravessar", v);
+    Ok(v)
+}
+
+#[tauri::command]
+fn alternar_atravessar(app: tauri::AppHandle) -> Result<bool, String> {
+    alternar_atravessar_app(&app)
+}
+
 #[tauri::command]
 fn abrir_pasta_dados(d: State<Dados>) -> Result<(), String> {
     let p = d.raiz.clone();
@@ -524,6 +579,19 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_http::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_shortcuts(["ctrl+shift+l"])
+                .map(|b| {
+                    b.with_handler(|app, _atalho, evento| {
+                        if evento.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                            let _ = alternar_atravessar_app(app);
+                        }
+                    })
+                })
+                .unwrap_or_else(|_| tauri_plugin_global_shortcut::Builder::new())
+                .build(),
+        )
         .setup(|app| {
             // Pasta de dados: ao lado do programa; se não der para gravar lá
             // (por exemplo em "Arquivos de Programas"), usa a pasta do sistema e avisa.
@@ -545,7 +613,7 @@ pub fn run() {
                 .allow_directory(&raiz, true)
                 .map_err(|e| e.to_string())?;
 
-            let mut janela = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+            let janela = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Atrito Ref")
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(640.0, 420.0)
@@ -554,10 +622,6 @@ pub fn run() {
                 .disable_drag_drop_handler()
                 // Cache e dados do navegador interno também ficam na pasta portátil
                 .data_directory(raiz.join("navegador"));
-            #[cfg(not(target_os = "macos"))]
-            {
-                janela = janela.transparent(true);
-            }
             janela.build()?;
 
             let servidor = Servidor::iniciar(raiz.clone()).unwrap_or(Servidor {
@@ -571,6 +635,7 @@ pub fn run() {
                 portatil,
                 executavel: Mutex::new(arquivo_do_programa()),
                 servidor,
+                atravessando: Mutex::new(false),
             });
             Ok(())
         })
@@ -594,7 +659,9 @@ pub fn run() {
             listar_fontes,
             anexar_bytes,
             tamanho,
-            abrir_no_sistema
+            abrir_no_sistema,
+            definir_opacidade,
+            alternar_atravessar
         ])
         .run(tauri::generate_context!())
         .expect("erro ao abrir o Atrito Ref");

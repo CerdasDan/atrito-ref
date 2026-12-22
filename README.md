@@ -38,8 +38,10 @@ levou tudo. Quando houver versão nova, o app avisa e se atualiza com um clique.
   Tags, busca, paleta de cores de cada imagem e busca por cor. Mostra onde cada imagem é usada.
 - **Embutir ou vincular**: a imagem pode ficar dentro da biblioteca ou apontar para o
   arquivo no seu computador, e dá para trocar a qualquer hora.
-- **Referência por cima**: janela sempre por cima das outras, opacidade da janela,
-  esconder as barras (Tab), ver tudo espelhado ou em cinza.
+- **Referência por cima**: janela sempre por cima das outras e opacidade de verdade (dá para
+  ver o programa de trás). **Atravessar** (Ctrl+Shift+L, funciona de qualquer programa): os
+  cliques passam para o programa de trás, para traçar por cima de uma referência. Esconder
+  as barras (Tab), ver tudo espelhado ou em cinza.
 - **Compartilhar**: empacotar um board (com os boards de dentro e as imagens) num arquivo
   `.atritoref`, abrir pacotes e exportar o board como PNG.
 

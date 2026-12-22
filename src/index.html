@@ -148,6 +148,9 @@ body.grafite .logo .lg-g{display:block}
 .fonteSel{display:flex;gap:4px}.fonteSel select{flex:1;min-width:0}
 .amostra{margin-top:4px;padding:4px 6px;background:var(--well);border:1px solid var(--light);border-top-color:#000;border-left-color:#000;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .aviso{font-size:12px;color:var(--bad);margin-top:3px}
+#avisoAtravessar{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:7;background:#000;color:#fff;padding:6px 10px;font-size:13px;white-space:nowrap;pointer-events:none;box-shadow:0 0 0 1px var(--y)}
+#avisoAtravessar b{font:9px var(--tt);text-transform:uppercase;color:var(--y);margin-right:6px}
+#avisoAtravessar kbd{background:#222;color:#fff;border-color:#555}
 #infoZoom{position:absolute;left:8px;bottom:8px;background:#000;color:var(--y);font:12px var(--tx);padding:2px 7px;pointer-events:none}
 
 /* painel da direita */
@@ -202,7 +205,8 @@ body.grafite .logo .lg-g{display:block}
   <button id="abaNova" title="Nova aba (Ctrl+T)">+</button>
   <div class="hdr-r">
     <button id="btTopo" aria-pressed="false" title="Manter a janela por cima das outras (Ctrl+Shift+T)">Por cima</button>
-    <span class="opacG" title="Transparência da janela"><span>Opacidade</span><input id="opac" type="range" min="25" max="100" value="100" aria-label="Opacidade da janela"></span>
+    <button id="btAtravessar" aria-pressed="false" title="Clicar através da janela, no programa de trás (Ctrl+Shift+L liga e desliga)">Atravessar</button>
+    <span class="opacG" title="Opacidade da janela: deixa ver o que está atrás"><span>Opacidade</span><input id="opac" type="range" min="25" max="100" value="100" aria-label="Opacidade da janela"></span>
     <span class="seg" id="tema" role="group" aria-label="Tema"><button data-v="auto" title="Segue o sistema">Auto</button><button data-v="cinza">Cinza</button><button data-v="grafite">Grafite</button></span>
     <span id="salvoSt">—</span>
     <div class="menu"><button id="btMenu" aria-label="Menu">☰</button>
@@ -274,6 +278,7 @@ body.grafite .logo .lg-g{display:block}
     <textarea id="editNota" class="hide" spellcheck="true"></textarea>
     <button id="mostrarBarras" class="hide" title="Mostrar as barras (Tab)">Mostrar barras</button>
     <div id="infoZoom" class="hide"></div>
+    <div id="avisoAtravessar" class="hide"><b>Atravessando</b> Os cliques vão para o programa de trás. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> para voltar.</div>
   </div>
   <aside id="insp"></aside>
 </div>
@@ -1890,7 +1895,21 @@ async function porCima(v){
   if(T)try{await T.window.getCurrentWindow().setAlwaysOnTop(v)}catch(e){console.warn(e);toast('Não consegui manter a janela por cima.')}
 }
 $('#btTopo').addEventListener('click',()=>porCima(!CFG.topo));
-function aplicarOpac(){$('#app').style.opacity=CFG.opac/100;$('#opac').value=CFG.opac}
+// no app, a opacidade é da janela inteira, pelo sistema: dá para ver o que está atrás
+function aplicarOpac(){$('#opac').value=CFG.opac;
+  if(T)inv('definir_opacidade',{valor:CFG.opac/100}).catch(e=>console.warn('opacidade',e));else $('#app').style.opacity=CFG.opac/100}
+// modo atravessar: a janela ignora o mouse; Ctrl+Shift+L liga e desliga de qualquer programa
+let atravessando=false,antesAtravessar=null;
+function aoAtravessar(v){
+  atravessando=v;$('#btAtravessar').setAttribute('aria-pressed',String(v));$('#avisoAtravessar').classList.toggle('hide',!v);
+  if(v){antesAtravessar={topo:CFG.topo,opac:CFG.opac};if(!CFG.topo){CFG.topo=true;$('#btTopo').setAttribute('aria-pressed','true')}if(CFG.opac>=100){CFG.opac=55;aplicarOpac()}}
+  else if(antesAtravessar){if(CFG.opac===55&&antesAtravessar.opac>=100){CFG.opac=antesAtravessar.opac;aplicarOpac()}if(!antesAtravessar.topo)porCima(false);antesAtravessar=null}
+  sujar({cfg:true});
+}
+$('#btAtravessar').addEventListener('click',()=>{if(!T){toast('O modo atravessar só funciona no app.');return}
+  if(!atravessando&&!CFG.dicaAtravessar){CFG.dicaAtravessar=true;sujar({cfg:true});
+    confirmar('Atravessar','Com isso ligado, a janela fica por cima e transparente, e os cliques vão para o programa de trás (para traçar por cima de uma referência). Para voltar, aperte <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> em qualquer programa.','Ligar',()=>inv('alternar_atravessar').catch(e=>toast(String(e))));return}
+  inv('alternar_atravessar').catch(e=>toast(String(e)))});
 $('#opac').addEventListener('input',e=>{CFG.opac=+e.target.value;aplicarOpac();sujar({cfg:true})});
 function barras(v){CFG.barras=v;$('#app').classList.toggle('semBarras',!v);$('#mostrarBarras').classList.toggle('hide',v);sujar({cfg:true})}
 $('#btBarras').addEventListener('click',()=>barras(false));
@@ -1965,7 +1984,7 @@ function mostrarAtalhos(){
     ['Ctrl+V','Colar imagem ou itens'],['Ctrl+C / Ctrl+D','Copiar / duplicar'],['Alt + arrastar','Duplicar arrastando'],['Shift + arrastar','Mover só na horizontal ou vertical'],['Alt + alça','Escalar a partir do centro'],['Shift + girar','Girar de 15 em 15 graus'],
     ['Delete','Remover do board'],['Ctrl+Z / Ctrl+Shift+Z','Desfazer / refazer'],['Ctrl+A','Selecionar tudo'],['C','Recortar imagem'],['H / V','Espelhar a seleção'],['G','Seleção em cinza'],
     ['Shift+H / Shift+G','Espelhar a visão / ver tudo em cinza'],['[ / ]','Mandar para trás / trazer para a frente'],['N / T / B','Nova nota / novo título / novo board'],['P / M','Caneta / marca-texto'],['K ou Enter','Vídeo ou música: tocar e pausar'],[', / .','Vídeo: quadro anterior / próximo (Shift: dez). PDF: página'],['A / D / X','Vídeo ou música: marcar início, fim, limpar o trecho'],['Esc','Voltar para selecionar'],['Ctrl+1 / Ctrl+2 / Ctrl+0','Na nota: título / subtítulo / texto'],['Ctrl+Enter','Terminar de escrever'],['Ctrl+Shift+A','Organizar compacto'],
-    ['Alt+↑ ou Backspace','Voltar ao board de fora'],['Ctrl+T / Ctrl+W','Nova aba / fechar aba'],['Ctrl+Tab','Próxima aba'],['L / I','Painel da esquerda / detalhes'],['Tab','Esconder ou mostrar as barras'],['Ctrl+Shift+T','Janela por cima das outras'],['Ctrl+I','Adicionar arquivos']];
+    ['Alt+↑ ou Backspace','Voltar ao board de fora'],['Ctrl+T / Ctrl+W','Nova aba / fechar aba'],['Ctrl+Tab','Próxima aba'],['L / I','Painel da esquerda / detalhes'],['Tab','Esconder ou mostrar as barras'],['Ctrl+Shift+T','Janela por cima das outras'],['Ctrl+Shift+L','Atravessar: clicar no programa de trás (funciona de qualquer programa)'],['Ctrl+I','Adicionar arquivos']];
   abrirDlg(`<h2><span class="t">Atalhos de teclado</span></h2><div class="atalhos">${k.map(([a,b])=>`<span>${a.split(' ou ').map(x=>`<kbd>${esc(x)}</kbd>`).join(' ou ')}</span><span>${esc(b)}</span>`).join('')}</div><div class="acts"><button data-fechar class="pri">Fechar</button></div>`);
 }
 function sobre(){
@@ -2067,6 +2086,7 @@ function tudo(){pararForaDoBoard();const bc=board();if(bc.cam.tx===0&&bc.cam.ty=
   if(T){
     if(!DADOS.portatil)setTimeout(sobre,800);
     T.window.getCurrentWindow().onCloseRequested(async()=>{await salvar()}).catch(()=>{});
+    T.event.listen('atravessar',e=>aoAtravessar(!!e.payload)).catch(()=>{});
     setTimeout(()=>procurarAtualizacao(false),4000);
   }
   document.fonts&&document.fonts.ready.then(()=>{METRICA.clear();for(const b of Object.values(BOARDS))b.itens.forEach(ajustarTexto);desenhar()});
