@@ -24,12 +24,18 @@ PureRef e do Milanote. Estas regras valem para assistentes de IA que trabalham a
   (comando `aplicar_atualizacao` em `src-tauri/src/lib.rs`). Não usa o updater do Tauri.
 - Sem integração com os outros apps do Suite.
 - Plano: 0.1 canvas, boards dentro de boards, abas, biblioteca, tags e cor.
-  0.2 extensão do Chrome sem conta, que manda a imagem para o app aberto no mesmo
-  computador. 0.3 card de vídeo e GIF para animação (quadro a quadro, A-B, velocidade,
-  régua de quadros).
+  0.2 vídeo (com ferramentas de animação), música, PDF, texto e outros documentos.
+  0.3 extensão do Chrome sem conta, que manda a imagem para o app aberto no mesmo
+  computador (pode usar o servidor local de mídia).
+- Vídeo e música tocam por um servidor só deste computador (127.0.0.1, porta aleatória,
+  código secreto por sessão), em `src-tauri/src/lib.rs`: o navegador interno do Linux não
+  toca mídia pelo protocolo de arquivos do Tauri. Ele só entrega arquivos da pasta de dados
+  ou vinculados pelo app.
+- Arquivos que não são imagem ficam em `LIB.arquivos` e em `biblioteca/arquivos/`.
+  Pelo menu, vídeo e música são vinculados por padrão; arrastados, são copiados em partes.
 
 ## Estrutura
-- Tudo do app está em `src/index.html` (um arquivo só), com fontes, logos e JSZip
+- Tudo do app está em `src/index.html` (um arquivo só), com fontes, logos, JSZip e PDF.js
   em `src/fonts`, `src/img` e `src/vendor`.
 - Fora do app (sem `window.__TAURI__`), os arquivos ficam na memória: serve só para testar.
 - Cada imagem existe uma vez na biblioteca (identificada pelo conteúdo) e os boards

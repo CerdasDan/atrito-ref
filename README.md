@@ -28,6 +28,12 @@ levou tudo. Quando houver versão nova, o app avisa e se atualiza com um clique.
 - **Boards dentro de boards**: crie boards no canvas, arraste itens para cima deles
   para guardar lá dentro, navegue pela trilha no topo ou pela árvore. Abas para vários
   boards abertos.
+- **Vídeo, música e documentos**: arraste ou adicione pelo menu. O card de vídeo é feito para
+  estudar referência de animação: quadro a quadro (, e .), trecho A-B em repetição, velocidade
+  de 0,1× a 2×, régua de quadros e contagem do trecho em 1s, 2s e 3s, com os quadros por segundo
+  medidos sozinhos. Música com forma de onda e A-B. PDF folheável, com opção de espalhar as
+  páginas no board. Texto, Markdown e roteiro (.fountain) aparecem no card; Word, planilhas e
+  outros abrem no programa do computador. Pelo menu, vídeo e música ficam vinculados (sem copiar).
 - **Biblioteca**: cada imagem fica guardada uma vez só e pode aparecer em vários boards.
   Tags, busca, paleta de cores de cada imagem e busca por cor. Mostra onde cada imagem é usada.
 - **Embutir ou vincular**: a imagem pode ficar dentro da biblioteca ou apontar para o
@@ -44,5 +50,6 @@ Os atalhos estão no menu ☰ › Atalhos de teclado.
 - Fontes: Boldonse, Aleo e Courier Prime, sob a SIL Open Font License 1.1 (`src/fonts`).
 - fontdb, sob a licença MIT, para listar as fontes do computador.
 - JSZip, sob a licença MIT (`src/vendor`).
+- PDF.js, sob a licença Apache 2.0 (`src/vendor/pdfjs`).
 - O logo e o símbolo pertencem ao Atrito e não estão sob nenhuma licença aberta (`src/img/LEIA-ME.txt`).
 - Feito com [Tauri](https://tauri.app).

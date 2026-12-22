@@ -5,7 +5,10 @@
 use std::fs;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
-use std::sync::Mutex;
+use std::collections::HashSet;
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
+use std::net::{TcpListener, TcpStream};
+use std::sync::{Arc, Mutex};
 
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{Manager, State, WebviewUrl, WebviewWindowBuilder};
@@ -14,6 +17,161 @@ struct Dados {
     raiz: PathBuf,
     portatil: bool,
     executavel: Mutex<Option<PathBuf>>,
+    servidor: Servidor,
+}
+
+/// Servidor de arquivos só para este computador (127.0.0.1), para vídeo e áudio:
+/// o navegador interno do Linux não toca mídia pelo protocolo de arquivos do Tauri.
+/// Só entrega arquivos da pasta de dados ou que o app vinculou, e só com o código
+/// secreto desta sessão no endereço.
+#[derive(Clone)]
+struct Servidor {
+    porta: u16,
+    segredo: String,
+    raiz: PathBuf,
+    permitidos: Arc<Mutex<HashSet<PathBuf>>>,
+}
+
+fn tipo_de(p: &Path) -> &'static str {
+    match p.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref() {
+        Some("mp4") | Some("m4v") => "video/mp4",
+        Some("webm") => "video/webm",
+        Some("mov") => "video/quicktime",
+        Some("mkv") => "video/x-matroska",
+        Some("ogv") => "video/ogg",
+        Some("mp3") => "audio/mpeg",
+        Some("wav") => "audio/wav",
+        Some("ogg") | Some("oga") => "audio/ogg",
+        Some("opus") => "audio/opus",
+        Some("flac") => "audio/flac",
+        Some("m4a") | Some("aac") => "audio/mp4",
+        Some("pdf") => "application/pdf",
+        Some("png") => "image/png",
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        Some("webp") => "image/webp",
+        Some("gif") => "image/gif",
+        _ => "application/octet-stream",
+    }
+}
+
+impl Servidor {
+    fn iniciar(raiz: PathBuf) -> Option<Servidor> {
+        let ouvinte = TcpListener::bind("127.0.0.1:0").ok()?;
+        let porta = ouvinte.local_addr().ok()?.port();
+        let segredo = {
+            use std::collections::hash_map::RandomState;
+            use std::hash::{BuildHasher, Hasher};
+            let mut h = RandomState::new().build_hasher();
+            h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+            let a = h.finish();
+            let mut h2 = RandomState::new().build_hasher();
+            h2.write_u64(a ^ 0x9e37_79b9_7f4a_7c15);
+            format!("{:016x}{:016x}", a, h2.finish())
+        };
+        let srv = Servidor { porta, segredo, raiz, permitidos: Arc::new(Mutex::new(HashSet::new())) };
+        let s2 = srv.clone();
+        std::thread::spawn(move || {
+            for con in ouvinte.incoming().flatten() {
+                let s3 = s2.clone();
+                std::thread::spawn(move || {
+                    let _ = s3.atender(con);
+                });
+            }
+        });
+        Some(srv)
+    }
+
+    fn permitido(&self, p: &Path) -> bool {
+        let c = match fs::canonicalize(p) {
+            Ok(c) => c,
+            Err(_) => return false,
+        };
+        if let Ok(r) = fs::canonicalize(&self.raiz) {
+            if c.starts_with(&r) {
+                return true;
+            }
+        }
+        self.permitidos.lock().map(|g| g.contains(&c)).unwrap_or(false)
+    }
+
+    fn atender(&self, mut con: TcpStream) -> std::io::Result<()> {
+        con.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
+        let mut leitor = BufReader::new(con.try_clone()?);
+        let mut linha = String::new();
+        leitor.read_line(&mut linha)?;
+        let mut faixa: Option<(u64, Option<u64>)> = None;
+        loop {
+            let mut h = String::new();
+            if leitor.read_line(&mut h)? == 0 || h == "\r\n" || h == "\n" {
+                break;
+            }
+            let hl = h.to_ascii_lowercase();
+            if let Some(v) = hl.strip_prefix("range:") {
+                if let Some(b) = v.trim().strip_prefix("bytes=") {
+                    let mut it = b.split('-');
+                    let ini = it.next().and_then(|x| x.trim().parse::<u64>().ok());
+                    let fim = it.next().and_then(|x| x.trim().parse::<u64>().ok());
+                    if let Some(i) = ini {
+                        faixa = Some((i, fim));
+                    }
+                }
+            }
+        }
+        let mut partes = linha.split_whitespace();
+        let metodo = partes.next().unwrap_or("");
+        let alvo = partes.next().unwrap_or("");
+        let cors = "Access-Control-Allow-Origin: *\r\nCross-Origin-Resource-Policy: cross-origin\r\nAccess-Control-Allow-Headers: Range\r\nAccess-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges\r\n";
+        if metodo == "OPTIONS" {
+            write!(con, "HTTP/1.1 204 No Content\r\n{cors}Access-Control-Allow-Methods: GET, HEAD\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")?;
+            return Ok(());
+        }
+        let prefixo = format!("/{}/f/", self.segredo);
+        let caminho = match alvo.strip_prefix(&prefixo) {
+            Some(c) => PathBuf::from(decodificar_uri(c.split('?').next().unwrap_or(""))),
+            None => {
+                write!(con, "HTTP/1.1 403 Forbidden\r\n{cors}Content-Length: 0\r\nConnection: close\r\n\r\n")?;
+                return Ok(());
+            }
+        };
+        if !self.permitido(&caminho) {
+            write!(con, "HTTP/1.1 404 Not Found\r\n{cors}Content-Length: 0\r\nConnection: close\r\n\r\n")?;
+            return Ok(());
+        }
+        let mut f = fs::File::open(&caminho)?;
+        let total = f.metadata()?.len();
+        let tipo = tipo_de(&caminho);
+        let (ini, fim, status) = match faixa {
+            Some((i, f2)) if i < total => (i, f2.unwrap_or(total - 1).min(total - 1), "206 Partial Content"),
+            Some(_) => {
+                write!(con, "HTTP/1.1 416 Range Not Satisfiable\r\n{cors}Content-Range: bytes */{total}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")?;
+                return Ok(());
+            }
+            None => (0, total.saturating_sub(1), "200 OK"),
+        };
+        let tam = if total == 0 { 0 } else { fim - ini + 1 };
+        let mut cab = format!("HTTP/1.1 {status}\r\n{cors}Content-Type: {tipo}\r\nAccept-Ranges: bytes\r\nContent-Length: {tam}\r\nCache-Control: no-cache\r\nConnection: close\r\n");
+        if status.starts_with("206") {
+            cab.push_str(&format!("Content-Range: bytes {ini}-{fim}/{total}\r\n"));
+        }
+        cab.push_str("\r\n");
+        con.write_all(cab.as_bytes())?;
+        if metodo == "HEAD" || tam == 0 {
+            return Ok(());
+        }
+        f.seek(SeekFrom::Start(ini))?;
+        let mut resto = tam;
+        let mut buf = vec![0u8; 256 * 1024];
+        while resto > 0 {
+            let lim = resto.min(buf.len() as u64) as usize;
+            let n = f.read(&mut buf[..lim])?;
+            if n == 0 {
+                break;
+            }
+            con.write_all(&buf[..n])?;
+            resto -= n as u64;
+        }
+        Ok(())
+    }
 }
 
 /// Pasta onde o executável (ou o AppImage) está.
@@ -80,6 +238,7 @@ struct InfoDados {
     pasta: String,
     portatil: bool,
     sistema: String,
+    midia: String,
 }
 
 #[tauri::command]
@@ -88,6 +247,11 @@ fn info_dados(d: State<Dados>) -> InfoDados {
         pasta: d.raiz.to_string_lossy().into_owned(),
         portatil: d.portatil,
         sistema: std::env::consts::OS.to_string(),
+        midia: if d.servidor.porta > 0 {
+            format!("http://127.0.0.1:{}/{}/f/", d.servidor.porta, d.servidor.segredo)
+        } else {
+            String::new()
+        },
     }
 }
 
@@ -140,6 +304,54 @@ fn decodificar_uri(s: &str) -> String {
         i += 1;
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Grava um arquivo grande em partes: a primeira parte (cabeçalho `novo: 1`) cria o arquivo,
+/// as outras acrescentam no fim. Serve para vídeos arrastados para o app.
+#[tauri::command]
+fn anexar_bytes(d: State<Dados>, request: Request<'_>) -> Result<(), String> {
+    let cab = request.headers();
+    let rel = cab.get("caminho").and_then(|v| v.to_str().ok()).ok_or("falta o cabeçalho caminho")?;
+    let novo = cab.get("novo").and_then(|v| v.to_str().ok()) == Some("1");
+    let p = dentro(&d.raiz, &decodificar_uri(rel))?;
+    if let Some(pai) = p.parent() {
+        fs::create_dir_all(pai).map_err(|e| e.to_string())?;
+    }
+    let mut f = fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .append(!novo)
+        .truncate(novo)
+        .open(&p)
+        .map_err(|e| e.to_string())?;
+    match request.body() {
+        InvokeBody::Raw(bytes) => f.write_all(bytes).map_err(|e| e.to_string()),
+        _ => Err("esperava bytes".into()),
+    }
+}
+
+/// Tamanho de um arquivo em bytes (para decidir entre copiar e vincular).
+#[tauri::command]
+fn tamanho(caminho: String) -> Result<u64, String> {
+    fs::metadata(&caminho).map(|m| m.len()).map_err(|e| e.to_string())
+}
+
+/// Abre um arquivo no programa padrão do computador.
+#[tauri::command]
+fn abrir_no_sistema(d: State<Dados>, caminho: Option<String>, rel: Option<String>) -> Result<(), String> {
+    let p = match (caminho, rel) {
+        (Some(c), _) => PathBuf::from(c),
+        (None, Some(r)) => dentro(&d.raiz, &r)?,
+        _ => return Err("nada para abrir".into()),
+    };
+    if !p.exists() {
+        return Err("o arquivo não foi encontrado".into());
+    }
+    #[cfg(windows)]
+    let r = std::process::Command::new("explorer").arg(&p).spawn();
+    #[cfg(not(windows))]
+    let r = std::process::Command::new("xdg-open").arg(&p).spawn();
+    r.map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// Lê um arquivo em qualquer lugar do computador (para imagens vinculadas).
@@ -226,7 +438,12 @@ fn gravar_fora(request: Request<'_>) -> Result<(), String> {
 
 /// Deixa a página mostrar um arquivo que está fora da pasta de dados (imagem vinculada).
 #[tauri::command]
-fn permitir_arquivo(app: tauri::AppHandle, caminho: String) -> Result<(), String> {
+fn permitir_arquivo(app: tauri::AppHandle, d: State<Dados>, caminho: String) -> Result<(), String> {
+    if let Ok(c) = fs::canonicalize(&caminho) {
+        if let Ok(mut g) = d.servidor.permitidos.lock() {
+            g.insert(c);
+        }
+    }
     app.asset_protocol_scope()
         .allow_file(&caminho)
         .map_err(|e| e.to_string())
@@ -343,10 +560,17 @@ pub fn run() {
             }
             janela.build()?;
 
+            let servidor = Servidor::iniciar(raiz.clone()).unwrap_or(Servidor {
+                porta: 0,
+                segredo: String::new(),
+                raiz: raiz.clone(),
+                permitidos: Arc::new(Mutex::new(HashSet::new())),
+            });
             app.manage(Dados {
                 raiz,
                 portatil,
                 executavel: Mutex::new(arquivo_do_programa()),
+                servidor,
             });
             Ok(())
         })
@@ -367,7 +591,10 @@ pub fn run() {
             permitir_arquivo,
             aplicar_atualizacao,
             abrir_pasta_dados,
-            listar_fontes
+            listar_fontes,
+            anexar_bytes,
+            tamanho,
+            abrir_no_sistema
         ])
         .run(tauri::generate_context!())
         .expect("erro ao abrir o Atrito Ref");
