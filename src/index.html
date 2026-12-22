@@ -278,7 +278,7 @@ body.grafite .logo .lg-g{display:block}
     <textarea id="editNota" class="hide" spellcheck="true"></textarea>
     <button id="mostrarBarras" class="hide" title="Mostrar as barras (Tab)">Mostrar barras</button>
     <div id="infoZoom" class="hide"></div>
-    <div id="avisoAtravessar" class="hide"><b>Atravessando</b> Os cliques vão para o programa de trás. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> para voltar.</div>
+    <div id="avisoAtravessar" class="hide"><b>Atravessando</b> Os cliques vão para o programa de trás. <span class="atalhoAtr"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></span> para voltar.</div>
   </div>
   <aside id="insp"></aside>
 </div>
@@ -299,7 +299,7 @@ const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).sli
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const clone=o=>JSON.parse(JSON.stringify(o));
 const T=window.__TAURI__||null;
-let APPV='0.2.0';
+let APPV='0.2.1';
 const REPO='CerdasDan/atrito-ref';
 let toastT;
 function toast(msg,ms=2800){const t=$('#toast');t.textContent=msg;t.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hide'),ms)}
@@ -1906,9 +1906,12 @@ function aoAtravessar(v){
   else if(antesAtravessar){if(CFG.opac===55&&antesAtravessar.opac>=100){CFG.opac=antesAtravessar.opac;aplicarOpac()}if(!antesAtravessar.topo)porCima(false);antesAtravessar=null}
   sujar({cfg:true});
 }
+function atalhoAtrHtml(){return (DADOS.atalho||'Ctrl+Shift+L').split('+').map(k=>`<kbd>${esc(k)}</kbd>`).join('+')}
+function mostrarAtalhoAtr(){$$('.atalhoAtr').forEach(e=>e.innerHTML=atalhoAtrHtml());$('#btAtravessar').title='Clicar através da janela, no programa de trás ('+(DADOS.atalho||'sem atalho')+' liga e desliga)'}
 $('#btAtravessar').addEventListener('click',()=>{if(!T){toast('O modo atravessar só funciona no app.');return}
+  if(!DADOS.atalho){toast('Não deu para usar o atalho de teclado (outro programa já usa). Sem ele não teria como desligar o modo atravessar, então ele fica desativado.',7000);return}
   if(!atravessando&&!CFG.dicaAtravessar){CFG.dicaAtravessar=true;sujar({cfg:true});
-    confirmar('Atravessar','Com isso ligado, a janela fica por cima e transparente, e os cliques vão para o programa de trás (para traçar por cima de uma referência). Para voltar, aperte <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> em qualquer programa.','Ligar',()=>inv('alternar_atravessar').catch(e=>toast(String(e))));return}
+    confirmar('Atravessar','Com isso ligado, a janela fica por cima e transparente, e os cliques vão para o programa de trás (para traçar por cima de uma referência). Para voltar, aperte '+atalhoAtrHtml()+' em qualquer programa.','Ligar',()=>inv('alternar_atravessar').catch(e=>toast(String(e))));return}
   inv('alternar_atravessar').catch(e=>toast(String(e)))});
 $('#opac').addEventListener('input',e=>{CFG.opac=+e.target.value;aplicarOpac();sujar({cfg:true})});
 function barras(v){CFG.barras=v;$('#app').classList.toggle('semBarras',!v);$('#mostrarBarras').classList.toggle('hide',v);sujar({cfg:true})}
@@ -2087,6 +2090,7 @@ function tudo(){pararForaDoBoard();const bc=board();if(bc.cam.tx===0&&bc.cam.ty=
     if(!DADOS.portatil)setTimeout(sobre,800);
     T.window.getCurrentWindow().onCloseRequested(async()=>{await salvar()}).catch(()=>{});
     T.event.listen('atravessar',e=>aoAtravessar(!!e.payload)).catch(()=>{});
+    mostrarAtalhoAtr();
     setTimeout(()=>procurarAtualizacao(false),4000);
   }
   document.fonts&&document.fonts.ready.then(()=>{METRICA.clear();for(const b of Object.values(BOARDS))b.itens.forEach(ajustarTexto);desenhar()});

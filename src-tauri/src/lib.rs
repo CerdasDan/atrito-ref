@@ -19,6 +19,7 @@ struct Dados {
     executavel: Mutex<Option<PathBuf>>,
     servidor: Servidor,
     atravessando: Mutex<bool>,
+    atalho: Mutex<String>,
 }
 
 /// Servidor de arquivos só para este computador (127.0.0.1), para vídeo e áudio:
@@ -240,6 +241,7 @@ struct InfoDados {
     portatil: bool,
     sistema: String,
     midia: String,
+    atalho: String,
 }
 
 #[tauri::command]
@@ -248,6 +250,7 @@ fn info_dados(d: State<Dados>) -> InfoDados {
         pasta: d.raiz.to_string_lossy().into_owned(),
         portatil: d.portatil,
         sistema: std::env::consts::OS.to_string(),
+        atalho: d.atalho.lock().map(|g| g.clone()).unwrap_or_default(),
         midia: if d.servidor.porta > 0 {
             format!("http://127.0.0.1:{}/{}/f/", d.servidor.porta, d.servidor.segredo)
         } else {
@@ -580,16 +583,14 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_http::init())
         .plugin(
+            // o atalho é registrado depois, no setup: se outro programa já usa a
+            // combinação, o app abre do mesmo jeito e tenta a próxima
             tauri_plugin_global_shortcut::Builder::new()
-                .with_shortcuts(["ctrl+shift+l"])
-                .map(|b| {
-                    b.with_handler(|app, _atalho, evento| {
-                        if evento.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
-                            let _ = alternar_atravessar_app(app);
-                        }
-                    })
+                .with_handler(|app, _atalho, evento| {
+                    if evento.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        let _ = alternar_atravessar_app(app);
+                    }
                 })
-                .unwrap_or_else(|_| tauri_plugin_global_shortcut::Builder::new())
                 .build(),
         )
         .setup(|app| {
@@ -636,7 +637,23 @@ pub fn run() {
                 executavel: Mutex::new(arquivo_do_programa()),
                 servidor,
                 atravessando: Mutex::new(false),
+                atalho: Mutex::new(String::new()),
             });
+            {
+                use tauri_plugin_global_shortcut::GlobalShortcutExt;
+                for (codigo, nome) in [
+                    ("ctrl+shift+l", "Ctrl+Shift+L"),
+                    ("ctrl+alt+shift+l", "Ctrl+Alt+Shift+L"),
+                    ("ctrl+shift+f12", "Ctrl+Shift+F12"),
+                ] {
+                    if app.global_shortcut().register(codigo).is_ok() {
+                        if let Ok(mut g) = app.state::<Dados>().atalho.lock() {
+                            *g = nome.to_string();
+                        }
+                        break;
+                    }
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
