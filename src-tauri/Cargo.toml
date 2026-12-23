@@ -1,6 +1,6 @@
 [package]
 name = "atrito-ref"
-version = "0.2.2"
+version = "0.2.3"
 description = "Atrito Ref: boards de referência do Atrito Studio"
 authors = ["Atrito Studio"]
 edition = "2021"

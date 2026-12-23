@@ -37,7 +37,9 @@ levou tudo. Quando houver versão nova, o app avisa e se atualiza com um clique.
   páginas no board. Texto, Markdown e roteiro (.fountain) aparecem no card; Word, planilhas e
   outros abrem no programa do computador. Pelo menu, vídeo e música ficam vinculados (sem copiar).
 - **Biblioteca**: cada imagem fica guardada uma vez só e pode aparecer em vários boards.
-  Tags, busca, paleta de cores de cada imagem e busca por cor. Mostra onde cada imagem é usada.
+  Tags, busca, paleta de cores de cada imagem (de 3 a 16 cores, com HEX e RGB) e busca por cor.
+  **Conta-gotas** (E): clique em qualquer ponto de uma imagem ou vídeo para copiar a cor exata,
+  que fica salva na imagem. Mostra onde cada imagem é usada.
 - **Embutir ou vincular**: a imagem pode ficar dentro da biblioteca ou apontar para o
   arquivo no seu computador, e dá para trocar a qualquer hora.
 - **Referência por cima**: janela sempre por cima das outras e opacidade de verdade (dá para
